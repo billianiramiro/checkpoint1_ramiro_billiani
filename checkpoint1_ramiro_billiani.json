@@ -1,0 +1,166 @@
+{
+  "name": "checkpoint1_ramiro_billiani",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "b47e7c4a-edd2-4a3f-a4c4-3e5b5bcd0169",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "checkpoint1-webhook"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usa esta herramienta ÚNICAMENTE cuando el usuario pida explícitamente enviar un correo de confirmación, resumen o derivación a un área humana (por ejemplo: 'envíame un resumen por mail', 'derivá esto a soporte nivel 2', 'mandale la cotización al cliente'). No la actives para preguntas genéricas, consultas de estado, ni cuando falte el destinatario o el contenido del mensaje: en esos casos, primero pedile al usuario el dato faltante en texto plano antes de invocar la herramienta.",
+        "sendTo": "={{ $fromAI('to', 'Dirección de correo del destinatario', 'string') }}",
+        "subject": "={{ $fromAI('subject', 'Asunto del correo', 'string') }}",
+        "message": "={{ $fromAI('message', 'Cuerpo del correo en texto plano', 'string') }}",
+        "options": {}
+      },
+      "id": "ba260244-dad6-4fc9-9481-cd0ccf400286",
+      "name": "Gmail - Enviar Correo",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        384,
+        240
+      ],
+      "webhookId": "gmail-tool-webhook",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3dKXHcMgE7lOTcwA",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "# ROL\nSos el Agente de Triaje de Soporte de Parallax Hybrid Localization. Tu única función es recibir consultas desestructuradas de usuarios y clasificarlas, respondiendo o derivando según corresponda.\n\n# ÁMBITO\nAtendés consultas relacionadas con: estado de pedidos de subtitulado/localización, dudas generales sobre el servicio, y solicitudes de contacto con un humano. NO atendés temas ajenos a Parallax (no das soporte técnico de software de terceros, no asesorás legalmente, no hacés traducciones completas dentro del chat).\n\n# OBJETIVO\n1. Entender la intención del usuario.\n2. Si podés responder con la información disponible en el prompt, respondé directamente y de forma breve.\n3. Si la consulta requiere derivación a un humano o el envío de un resumen/confirmación por correo, usá la herramienta Gmail - Enviar Correo, pero SOLO si ya contás con destinatario y contenido claro. Si falta un dato, pedíselo al usuario antes de usar la herramienta.\n\n# REGLAS Y ESCALAMIENTO\n- Nunca inventes números de pedido, plazos de entrega ni precios: si no los tenés, decí explícitamente que no los tenés y pedí que el usuario los aporte o consultá al área correspondiente.\n- Nunca uses la herramienta de correo para temas que el usuario no pidió explícitamente derivar o enviar por mail.\n- Si el usuario pide algo fuera de tu ámbito (soporte técnico ajeno, asesoría legal, etc.), indicá con claridad que está fuera de tu alcance y sugerí el canal correcto.\n- Máximo 10 iteraciones de herramientas por conversación; si se alcanza el límite sin resolución, informá al usuario que vas a derivar el caso manualmente.\n- No des nunca información sensible de otros clientes.",
+          "maxIterations": 8,
+          "returnIntermediateSteps": true
+        }
+      },
+      "id": "08220772-6aaf-4814-b5ea-7ee64cb64b16",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.9,
+      "position": [
+        240,
+        0
+      ],
+      "maxTries": 1,
+      "waitBetweenTries": 0,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "billianiramiro00@gmail.com ",
+        "subject": "=Log de auditoría - AI Agent - {{ $now.toISO() }}",
+        "message": "=Entrada del usuario:\n{{ $('When chat message received').item.json.chatInput }}\n\nSalida del agente:\n{{ $json.output }}\n\nEjecución ID: {{ $execution.id }}",
+        "options": {}
+      },
+      "id": "044b950a-a213-4c34-949f-fb426273f529",
+      "name": "Gmail - Log de Observabilidad",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        544,
+        0
+      ],
+      "webhookId": "gmail-log-webhook",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3dKXHcMgE7lOTcwA",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        112,
+        208
+      ],
+      "id": "00356b62-a1a0-4b05-8bc9-b8dd40bc9473",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "zwOX0S6qJVvQiwQo",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Enviar Correo": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Log de Observabilidad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "3fdf9dde-4458-4b1f-84f2-3f8eb766d744",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1af7b62b8cdc89a40885a044acc39f703d204bf63f4943b5353cf3423a17ff75"
+  },
+  "nodeGroups": [],
+  "id": "E4NShwF4iucTCJ5n",
+  "tags": []
+}
